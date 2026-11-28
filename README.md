@@ -30,9 +30,9 @@ ccclear --pid PID --proc-start TICKS --session-id GUID [--command /name]
 | Argument | Meaning |
 |---|---|
 | `--pid` | The process id of the session's `claude.exe`. |
-| `--proc-start` | That process's start time as Windows file time (UTC ticks), the way Claude Code writes it in its session file. Together with the pid it names one process: a reused pid does not match. |
+| `--proc-start` | That process's start time as a Windows FILETIME (100 ns intervals since 1601-01-01 UTC, what `DateTime.ToFileTimeUtc()` gives), the way Claude Code writes it in its session file. Together with the pid it names one process: a reused pid does not match. |
 | `--session-id` | The session's current id. `ccclear` types nothing when the session has moved on to another one. |
-| `--command` | Optional. Another slash command to type instead of `/clear`: a slash and lower-case letters only, no arguments (for example `/compact` or a custom command of your own). |
+| `--command` | Optional. Another slash command to type instead of `/clear`: a slash and lower-case letters only, no arguments (for example `/compact` or a custom command of your own). Only a command that starts a turn can be proven; one that just opens a view or a dialog (`/help`, `/status`) ends in exit `4`. |
 
 Options come in any order, each once. `ccclear` writes exactly one line to stdout and ends with one of these exit
 codes:
@@ -40,9 +40,12 @@ codes:
 | Exit | Meaning |
 |---|---|
 | `0` | Done and proven: `cleared: sessionId <old> -> <new>` for `/clear`, `sent: /name, the session is '<status>'` for another command. |
-| `1` | Failed; nothing was submitted, but a draft in the input box may have been deleted. Also for bad arguments, and when the session's console closed during the run. |
+| `1` | Failed; nothing was submitted, but a draft in the input box may have been deleted. Also for bad arguments. |
 | `2` | No match: the process, the session or the screen is not what was asked for (not idle, a dialog open, another `ccclear` already on it, ...). Nothing was submitted; a draft in the input box may have been deleted. |
 | `4` | Typed, not confirmed: Enter went but no new session id (or no turn) came within 15 s, or the command may still be in the input box. |
+
+One case is outside this table: when the session's console closes while `ccclear` is attached, Windows ends
+`ccclear` itself, so the exit code is the one Windows gives. The line then says that what was typed is not known.
 
 ### Finding the arguments
 
@@ -83,7 +86,7 @@ Python) waits for it and gets its line; a plain `& .\ccclear.exe` in PowerShell 
    the box shows exactly the command and the slash menu, if it shows a pick, picks that same command.
 6. Proof: for `/clear`, the session file gets a new session id; for another command, the session leaves `idle`.
 
-After every key it waits until the session has read its input queue and redrawn the box, so it never judges a
+After every write of keys it waits until the session has read its input queue and redrawn the box, so it never judges a
 screen the session has not drawn yet. When anything does not match, it removes what it typed and reports.
 
 ## Build and test

@@ -16,7 +16,7 @@ void Say(string line)
     stdout.WriteLine(line);
     stdout.Flush();
 }
-WindowsTargetConsole.Closing = () => Say("failed: the session's console closed while the helper was attached; what was typed is not known");
+WindowsTargetConsole.Closing = () => Say("failed: the session's console closed while ccclear was attached; what was typed is not known");
 try
 {
     var a = Arguments.Parse(args, out var error);
