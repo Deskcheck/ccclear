@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using Ccclear;
 
-// ccclear --pid PID --proc-start TICKS --session-id GUID [--command /name]
+// ccclear --pid PID --proc-start FILETIME --session-id GUID [--command /name]
 // Types /clear into that Claude Code session's console (or, with --command, another slash command). One line on stdout;
 // exit 0 done (/clear: a new sessionId seen; another command: the session left idle) · 2 no match, nothing submitted
 // (a draft may have been deleted) · 4 typed, not confirmed (no proof in 15 s, or the command may be left in the box;

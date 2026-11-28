@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace Ccclear;
 
 /// <summary>
-/// The harness's own record of a running session, <c>&lt;config dir&gt;\sessions\&lt;pid&gt;.json</c>. Its
+/// Claude Code's own record of a running session, <c>&lt;config dir&gt;\sessions\&lt;pid&gt;.json</c>. Its
 /// <c>sessionId</c> changes on every <c>/clear</c> while pid and procStart stay (measured), so it is both
 /// the match and the proof of the clear.
 /// </summary>

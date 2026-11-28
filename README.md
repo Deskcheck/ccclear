@@ -11,6 +11,9 @@ on the machine where the session runs.
 
 Works with Claude Code. Not made by or affiliated with Anthropic.
 
+Needs Windows and Claude Code's native install (the session runs as `claude.exe`). A session started through npm
+runs as `node.exe` and is refused with exit `2`.
+
 ## Download
 
 Take `ccclear.exe` and `ccclear.exe.sha256` from the
@@ -24,7 +27,7 @@ needed). It is **not code-signed**: check its hash before you run it, or build i
 ## Usage
 
 ```
-ccclear --pid PID --proc-start TICKS --session-id GUID [--command /name]
+ccclear --pid PID --proc-start FILETIME --session-id GUID [--command /name]
 ```
 
 | Argument | Meaning |
@@ -81,12 +84,12 @@ Python) waits for it and gets its line; a plain `& .\ccclear.exe` in PowerShell 
 3. The session file has the same pid, start time and session id, and says `interactive` and `idle`. This is
    checked again right before deleting a draft and right before Enter.
 4. After attaching to the session's console: the pid is in that console's process list, the input box is on the
-   screen with the cursor in it (no dialog, no other view, not scrolled back), and a vim mode label, if one shows, is INSERT (in vim NORMAL mode it first types `i`).
+   screen with the cursor in it (no dialog, no other view, not scrolled back), and a vim mode label, if one shows, is INSERT. When no label shows (vim NORMAL mode looks the same as vim mode off), it first types `i`: NORMAL mode then turns to INSERT, and otherwise the `i` is just text that it deletes again.
 5. A draft in the input box is deleted (it is not saved). Then the command is typed, and Enter is pressed only when
    the box shows exactly the command and the slash menu, if it shows a pick, picks that same command.
 6. Proof: for `/clear`, the session file gets a new session id; for another command, the session leaves `idle`.
 
-After every write of keys it waits until the session has read its input queue and redrawn the box, so it never judges a
+After every write of keys before Enter it waits until the session has read its input queue and redrawn the box, so it never judges a
 screen the session has not drawn yet. When anything does not match, it removes what it typed and reports.
 
 ## Build and test

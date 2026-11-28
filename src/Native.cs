@@ -70,7 +70,7 @@ internal sealed class WindowsProcessProbe : IProcessProbe
             catch (DirectoryNotFoundException) { return null; }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                if (attempt == 3) return ""; // there but not readable (the harness rewriting it): not "no file"
+                if (attempt == 3) return ""; // there but not readable (Claude Code rewriting it): not "no file"
                 Thread.Sleep(50);
             }
         }

@@ -2,7 +2,7 @@ name: ci
 
 on:
   push:
-    branches: [master]
+    branches: ['**']
     tags: ['v*']
   pull_request:
 
@@ -23,6 +23,9 @@ jobs:
 
       - name: Test
         run: dotnet test -c Release
+
+      - name: Build the probe (not in the solution; it starts claude.exe, so CI only compiles it)
+        run: dotnet build probe -c Release
 
       - name: Privacy gate
         shell: pwsh

@@ -37,7 +37,7 @@ public class ParsingTests
     }
 
     [Fact]
-    public void Session_record_procStart_as_a_string_as_the_harness_writes_it() =>
+    public void Session_record_procStart_as_a_string_as_Claude_Code_writes_it() =>
         Assert.Null(SessionRecord.Parse(Record.Replace("134399289641140704", "\"134399289641140704\""))!.Mismatch(new Arguments(65248, 134399289641140704, Sid)));
 
     [Theory]

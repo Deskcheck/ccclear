@@ -1,9 +1,9 @@
 namespace Ccclear;
 
-/// <summary>The exit codes of the caller contract. 4, three cases the line
-/// names: Enter went and no new sessionId came in 15 s; the Enter write failed after a record went in (Enter may have
-/// gone) and none came; a failure after "/clear" reached the queue could not finish its deletion rounds (Enter not
-/// sent). The last two end "/clear may still be in the box".</summary>
+/// <summary>The exit codes ccclear promises its caller. Exit 4 covers three cases, each named in the line: Enter went
+/// and no proof came in 15 s; the Enter write failed after a record went in (Enter may have gone) and no proof came;
+/// a failure after the command reached the queue could not finish its deletion rounds (Enter not sent). The last
+/// two end "&lt;command&gt; may still be in the box".</summary>
 internal static class Exit
 {
     public const int Cleared = 0;
@@ -28,7 +28,7 @@ internal interface IProcessProbe
     /// <summary>One helper per session at a time; null when another one runs on it.</summary>
     IDisposable? Exclusive(int pid, long procStart);
 
-    /// <summary>The text of the harness's session file for the pid; null when there is none, "" when it cannot be
+    /// <summary>The text of Claude Code's session file for the pid; null when there is none, "" when it cannot be
     /// read (still locked after retries).</summary>
     string? ReadSessionFile(int pid);
 }

@@ -1,12 +1,12 @@
 namespace Ccclear;
 
-/// <summary>The helper's arguments (the caller contract): <c>--pid PID --proc-start TICKS --session-id GUID</c>, and
+/// <summary>ccclear's arguments (the caller contract): <c>--pid PID --proc-start FILETIME --session-id GUID</c>, and
 /// optionally <c>--command /name</c>: another slash command without arguments to type instead of <c>/clear</c>
 /// (an orchestrator can, for example, wake an idle session with a command of its own).</summary>
 internal sealed record Arguments(int Pid, long ProcStart, Guid SessionId, string Command = Arguments.Clear)
 {
     public const string Clear = "/clear";
-    const string Expected = "expected --pid PID --proc-start TICKS --session-id GUID [--command /name]";
+    const string Expected = "expected --pid PID --proc-start FILETIME --session-id GUID [--command /name]";
 
     /// <summary>Parses the options, each at most once, in any order; null with the reason when they are not.</summary>
     public static Arguments? Parse(IReadOnlyList<string> args, out string? error)
