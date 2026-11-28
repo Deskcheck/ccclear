@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The probe: starts throwaway Claude Code sessions and runs ccclear on them. Not in Ccclear.sln:
+       CI never runs it (it starts claude.exe). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Ccclear.Probe</RootNamespace>
+  </PropertyGroup>
+</Project>

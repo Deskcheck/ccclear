@@ -1,0 +1,31 @@
+# cursor 24,8
+
+ ▐▛███▛█   Claude Code v2.1.332
+▝▜██████▀  Opus 5.5 · Claude Ultra
+ ▝▝   ▝▝   C:\project
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ❯ /clear                                        Start a new session with empty context; loops carry over, and the
+                                                  old one stays in /resume
+    /doc:clarify                                  (doc) Use to run an ambiguity sweep over a written spec.md and close
+                                                  every under-specified point before planning or design proceeds — so…
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ /clear
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Model: Opus 5.5 | Ctx: 0 | ⎇ feature/demo-clear-helper
+  Ctx Used: 0.0% | Ctx(u) Used: 0.0% | Context: [░░░░░░░░░░░░░░░░] 0/1.0M (0%) | Ctx: 0 | Win: 1.0M
+  Session: <1m | Skill: none | Session: 0.0% | Weekly: 77.0%
+  ⏵⏵ bypass permissions on (shift+tab to cycle)

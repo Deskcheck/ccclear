@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- WinExe: no console window of its own; stdout still reaches a caller that redirects it. -->
+    <OutputType>WinExe</OutputType>
+    <RootNamespace>Ccclear</RootNamespace>
+    <AssemblyName>ccclear</AssemblyName>
+    <!-- Released as one native exe (win-x64): no .NET runtime needed. The AOT analyzers run on every build. -->
+    <PublishAot>true</PublishAot>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Ccclear.Tests" />
+  </ItemGroup>
+</Project>

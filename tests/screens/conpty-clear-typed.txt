@@ -1,0 +1,41 @@
+# cursor 6,8
+ ▐▛███▛█   Claude Code v2.1.332
+▝▜██████▀  Opus 5.5 · Claude Ultra
+ ▝▝   ▝▝   C:\project
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ /clear
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ❯ /clear                                        Start a new session with empty context; loops carry over, and the
+                                                  old one stays in /resume
+    /doc:clarify                                  (doc) Use to run an ambiguity sweep over a written spec.md and close
+                                                  every under-specified point before planning or design proceeds — so…
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
