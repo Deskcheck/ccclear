@@ -1,0 +1,104 @@
+# ccclear
+
+Types `/clear` - or another slash command - into a running Claude Code
+session on Windows, from outside that session. No window focus, no clipboard, no simulated mouse: `ccclear` attaches
+to the session's own console, checks that the session is the one you named and that it is idle, types the command,
+and then proves that it worked.
+
+It is a building block for people who run several Claude Code sessions and script them: an orchestrator, a
+scheduler, a phone. Some commands, `/clear` first of all, cannot be sent through Remote Control; `ccclear` sends them
+on the machine where the session runs.
+
+Works with Claude Code. Not made by or affiliated with Anthropic.
+
+## Download
+
+Take `ccclear.exe` and `ccclear.exe.sha256` from the
+[latest release](https://github.com/Deskcheck/ccclear/releases/latest). The exe is one native file (win-x64, no .NET
+needed). It is **not code-signed**: check its hash before you run it, or build it from source (below).
+
+```powershell
+(Get-FileHash .\ccclear.exe -Algorithm SHA256).Hash.ToLower()   # must equal the first word of ccclear.exe.sha256
+```
+
+## Usage
+
+```
+ccclear --pid PID --proc-start TICKS --session-id GUID [--command /name]
+```
+
+| Argument | Meaning |
+|---|---|
+| `--pid` | The process id of the session's `claude.exe`. |
+| `--proc-start` | That process's start time as Windows file time (UTC ticks), the way Claude Code writes it in its session file. Together with the pid it names one process: a reused pid does not match. |
+| `--session-id` | The session's current id. `ccclear` types nothing when the session has moved on to another one. |
+| `--command` | Optional. Another slash command to type instead of `/clear`: a slash and lower-case letters only, no arguments (for example `/compact` or a custom command of your own). |
+
+Options come in any order, each once. `ccclear` writes exactly one line to stdout and ends with one of these exit
+codes:
+
+| Exit | Meaning |
+|---|---|
+| `0` | Done and proven: `cleared: sessionId <old> -> <new>` for `/clear`, `sent: /name, the session is '<status>'` for another command. |
+| `1` | Failed; nothing was submitted, but a draft in the input box may have been deleted. Also for bad arguments, and when the session's console closed during the run. |
+| `2` | No match: the process, the session or the screen is not what was asked for (not idle, a dialog open, another `ccclear` already on it, ...). Nothing was submitted; a draft in the input box may have been deleted. |
+| `4` | Typed, not confirmed: Enter went but no new session id (or no turn) came within 15 s, or the command may still be in the input box. |
+
+### Finding the arguments
+
+Claude Code keeps a small JSON file per running session in `~/.claude/sessions/<pid>.json` (or under
+`CLAUDE_CONFIG_DIR`) with `pid`, `procStart` and `sessionId`. **This file is Claude Code's own, undocumented format and
+may change with any update.** The example below clears every idle interactive session whose working folder is
+`C:\src\demo`:
+
+```powershell
+$exe = '.\ccclear.exe'
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new()   # ccclear writes UTF-8 (Windows PowerShell 5.1 reads the OEM code page)
+$config = if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { "$HOME\.claude" }
+Get-ChildItem "$config\sessions\*.json" | ForEach-Object {
+    $s = Get-Content $_.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ($s.kind -eq 'interactive' -and $s.status -eq 'idle' -and $s.cwd -eq 'C:\src\demo') {
+        # ccclear has no console window of its own; the pipe makes PowerShell wait for it and read its line
+        $line = (& $exe --pid $s.pid --proc-start $s.procStart --session-id $s.sessionId | Out-String).Trim()
+        "$($s.pid): exit $LASTEXITCODE, $line"
+    }
+}
+```
+
+`ccclear.exe` is a Windows GUI-subsystem program, so that it never opens or flashes a console window. A caller that
+redirects its stdout (a pipe in PowerShell, `RedirectStandardOutput` in .NET, `subprocess` with `stdout=PIPE` in
+Python) waits for it and gets its line; a plain `& .\ccclear.exe` in PowerShell does not wait and shows nothing.
+
+## What it checks before it types
+
+1. The pid is `claude.exe` (or the `claude.exe.old.<n>.<n>` an update renames a running exe to), started at
+   `--proc-start`, of the same user and Windows session. It holds the process open, so the pid cannot be reused
+   during the run.
+2. No other `ccclear` runs on that session.
+3. The session file has the same pid, start time and session id, and says `interactive` and `idle`. This is
+   checked again right before deleting a draft and right before Enter.
+4. After attaching to the session's console: the pid is in that console's process list, the input box is on the
+   screen with the cursor in it (no dialog, no other view, not scrolled back), and a vim mode label, if one shows, is INSERT (in vim NORMAL mode it first types `i`).
+5. A draft in the input box is deleted (it is not saved). Then the command is typed, and Enter is pressed only when
+   the box shows exactly the command and the slash menu, if it shows a pick, picks that same command.
+6. Proof: for `/clear`, the session file gets a new session id; for another command, the session leaves `idle`.
+
+After every key it waits until the session has read its input queue and redrawn the box, so it never judges a
+screen the session has not drawn yet. When anything does not match, it removes what it typed and reports.
+
+## Build and test
+
+Needs the .NET 9 SDK on Windows.
+
+```powershell
+dotnet test
+dotnet publish src -c Release -r win-x64 -o publish   # NativeAOT: also needs the C++ build tools (Visual Studio "Desktop development with C++")
+```
+
+The unit tests drive the whole flow against a fake console and real screens read from Claude Code (in
+`tests/screens`). The probe in [`probe/`](probe/README.md) runs the exe against throwaway Claude Code sessions it
+starts itself; it is not part of CI because it starts `claude.exe`.
+
+## License
+
+Apache License 2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE). Made by [Deskcheck](https://deskcheck.pro).
