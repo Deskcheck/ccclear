@@ -96,7 +96,17 @@ internal sealed class ClearFlow(IProcessProbe process, ITargetConsole console, A
             if (view.Mode is not null && view.Mode != "INSERT")
                 return (Exit.NoMatch, $"no match: input mode '{view.Mode}' (only vim INSERT or no vim mode is typed into)");
 
-            // a person's half-typed prompt: the caller asked to leave it, so nothing is typed at all
+            // a person's half-typed prompt: the caller asked to leave it, so nothing is typed at all. A draft whose
+            // cursor stands at its very start looks like a placeholder: End moves the cursor past a draft's text,
+            // leaves it where it is on a placeholder and changes no text, so it is the one key sent before deciding
+            if (a.LeaveDraft && !box.HasDraft)
+            {
+                Send([KeyStroke.End]);
+                view = Settled();
+                if (view.Box is not { Editable: true } ended)
+                    return (Exit.NoMatch, "no match: no input box with the cursor in it on the screen after End");
+                box = ended;
+            }
             if (a.LeaveDraft && box.HasDraft)
                 return (Exit.DraftLeft, $"draft left: the input box holds a draft (its text is not repeated here); {_command} not typed");
             // right after the idle check, delete any draft without saving it.

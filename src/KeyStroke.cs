@@ -17,6 +17,9 @@ internal readonly record struct KeyStroke(char Char, ushort VirtualKey, bool Ctr
 
     public static readonly KeyStroke Enter = new('\r', 0x0D, false);
 
+    /// <summary>End: moves the cursor to the end of its line and changes no text.</summary>
+    public static readonly KeyStroke End = new('\0', 0x23, false);
+
     /// <summary>Plain characters; only the ones a command name uses.</summary>
     public static KeyStroke[] Text(string text) => text.Select(Of).ToArray();
 

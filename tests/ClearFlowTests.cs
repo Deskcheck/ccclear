@@ -108,6 +108,7 @@ sealed class FakeTui : ITargetConsole
                 if (Col < line.Length) Lines[Row] = line.Remove(Col, 1);
                 else if (Row < Lines.Count - 1) { Lines[Row] += Lines[Row + 1]; Lines.RemoveAt(Row + 1); }
                 return;
+            case { VirtualKey: 0x23 }: Col = line.Length; return; // End
             case { VirtualKey: 0x0D }:
                 var text = string.Join("\n", Lines);
                 Submitted.Add(text); OnSubmit?.Invoke(text); Lines = [""]; Row = Col = 0; return;
@@ -177,6 +178,20 @@ public class ClearFlowTests
         Assert.DoesNotContain("qdraftxyz", line); // the draft's text is a person's, not the caller's
         Assert.Equal(0, _tui.Writes);
         Assert.Equal(["qdraftxyz"], _tui.Lines);
+    }
+
+    [Theory]
+    [InlineData("qdraftxyz")]
+    [InlineData("line one", "line two")]
+    public void Leave_draft_sees_a_draft_whose_cursor_is_at_its_start(params string[] draft)
+    {
+        _tui.Draft(0, 0, draft);
+        var (code, line) = Run(Args with { LeaveDraft = true });
+        Assert.Equal(Exit.DraftLeft, code);
+        Assert.StartsWith("draft left:", line);
+        Assert.Equal(draft, _tui.Lines); // End moved the cursor and changed no text
+        Assert.Equal([KeyStroke.End], _tui.Written);
+        Assert.Empty(_tui.Submitted);
     }
 
     [Fact]

@@ -70,7 +70,8 @@ internal sealed record PromptBox(IReadOnlyList<string> Rows, int CursorColumn, b
     /// not reach the console, see the header): a placeholder leaves the cursor on the box's first row right after
     /// "❯ " (measured: tests/screens/conhost-empty.txt and conhost-empty-other-placeholder.txt), typed text moves it
     /// past the text (conhost-vim-insert-draft.txt). A draft whose cursor was moved back to its very start (Home) is
-    /// not seen; an empty box is not a draft.
+    /// not seen here: with --leave-draft ClearFlow sends End first, which moves such a cursor past the text; an empty
+    /// box is not a draft.
     /// </summary>
     public bool HasDraft => !(CursorInBox && CursorOnFirstRow && CursorColumn == 2);
 

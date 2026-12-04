@@ -38,6 +38,7 @@ static class Probe
         // leave-<case>: the same case run with --leave-draft; a draft is then left as it is (exit 3)
         bool leave = kase.StartsWith("leave-");
         if (leave) kase = kase["leave-".Length..];
+        if (leave && kase == "queue") return "FAIL leave-queue: the queue case runs no helper, so the flag would not be tried";
         var sid = Guid.NewGuid();
         bool vim = kase.StartsWith("vim-");
         using var t = Throwaway.Start(mode, sid, vim ? VimSettings() : null);
@@ -58,14 +59,14 @@ static class Probe
         {
             "draft1" => "one line " + marker,
             "draft3" or "bad-start" or "bad-sid" or "vim-normal" => $"line one {marker}|line two|line three",
-            "vim-insert" => "one line " + marker,
+            "vim-insert" or "start" or "vim-start" or "vim-istart" => "one line " + marker,
             "long" => string.Concat(Enumerable.Repeat("word ", 80)) + marker,
             _ => "",
         };
         string drawn = "";
         if (draft != "")
         {
-            TypeDraft(t.Pid, draft, kase == "draft3" ? 12 : 0, escapeAfter: kase == "vim-normal");
+            TypeDraft(t.Pid, draft, kase switch { "draft3" => 12, "start" or "vim-start" or "vim-istart" => draft.Length, _ => 0 }, escapeAfter: kase is "vim-normal" or "vim-start");
             // a live session's draft was drawn long before the helper runs: start it only once the box shows the
             // marker (a 400-character draft typed in one burst took over 2 s to draw under load, measured)
             long ms = WaitDrawn(t.Pid, marker, 15_000);
