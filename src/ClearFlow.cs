@@ -99,15 +99,17 @@ internal sealed class ClearFlow(IProcessProbe process, ITargetConsole console, A
             // a person's half-typed prompt: the caller asked to leave it, so nothing is typed at all. A draft whose
             // cursor stands at its very start looks like a placeholder: End moves the cursor past a draft's text,
             // leaves it where it is on a placeholder and changes no text, so it is the one key sent before deciding
-            if (a.LeaveDraft && !box.HasDraft)
+            // a placeholder is one row: a box of more rows holds a draft (one whose first line is empty, too)
+            if (a.LeaveDraft && !box.HasDraft && box.Height == 1)
             {
-                Send([KeyStroke.End]);
+                try { Send([KeyStroke.End]); }
+                catch (Exception e) when (e is StopException or IOException) { return (Exit.Failed, $"failed: {e.Message}; {_command} not typed"); }
                 view = Settled();
                 if (view.Box is not { Editable: true } ended)
                     return (Exit.NoMatch, "no match: no input box with the cursor in it on the screen after End");
                 box = ended;
             }
-            if (a.LeaveDraft && box.HasDraft)
+            if (a.LeaveDraft && (box.HasDraft || box.Height > 1))
                 return (Exit.DraftLeft, $"draft left: the input box holds a draft (its text is not repeated here); {_command} not typed");
             // right after the idle check, delete any draft without saving it.
             mismatch = CheckRecord(a);

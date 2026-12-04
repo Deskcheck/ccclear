@@ -17,7 +17,8 @@ only drives a pid it created (conhost, ConPTY) or the `claude.exe` whose session
   so it costs a model call: run it only when you mean to; it waits for the turn to end, saves the window to
   `%TEMP%\ccclear-after-turn-<session id>.txt` and then runs ccclear). `leave-<case>` runs a case with
   `--leave-draft`: a case with a draft passes on exit `3` with the screen as it was, the line not repeating the draft
-  and no transcript holding its marker; one with no draft (`leave-plain`, `leave-after-turn`) passes on exit `0`. `leave-queue` is refused (the queue case runs no helper).
+  and no transcript holding its marker; one with no draft (`leave-plain`, `leave-after-turn`) passes on exit `0`. `leave-queue` is refused (the queue case runs no helper). `leave-vim-start` fails by design: in vim NORMAL mode End
+does not move the cursor, so that draft is not seen (the limit the main README states).
 
 The throwaway runs `%USERPROFILE%\.local\bin\claude.exe` (where the native installer puts it) with
 `--permission-mode plan` in the current folder (it must be a trusted folder: the probe

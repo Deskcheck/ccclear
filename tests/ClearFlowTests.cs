@@ -180,9 +180,19 @@ public class ClearFlowTests
         Assert.Equal(["qdraftxyz"], _tui.Lines);
     }
 
+    [Fact]
+    public void Leave_draft_sees_a_box_of_more_rows_without_a_key()
+    {
+        _tui.Draft(0, 0, "", "second line"); // the first line empty, the cursor on it: only the rows tell
+        var (code, _) = Run(Args with { LeaveDraft = true });
+        Assert.Equal(Exit.DraftLeft, code);
+        Assert.Equal(["", "second line"], _tui.Lines);
+        Assert.Equal(0, _tui.Writes);
+    }
+
     [Theory]
     [InlineData("qdraftxyz")]
-    [InlineData("line one", "line two")]
+    [InlineData("a")]
     public void Leave_draft_sees_a_draft_whose_cursor_is_at_its_start(params string[] draft)
     {
         _tui.Draft(0, 0, draft);
