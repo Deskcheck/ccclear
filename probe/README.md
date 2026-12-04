@@ -14,7 +14,9 @@ only drives a pid it created (conhost, ConPTY) or the `claude.exe` whose session
   ccclear run: how long the console's input queue takes to empty and the box to change after a draft, a deletion round
   and one key; never Enter), and `after-turn` (the one case that sends a prompt, "Reply with the single word ok.",
   so it costs a model call: run it only when you mean to; it waits for the turn to end, saves the window to
-  `%TEMP%\ccclear-after-turn-<session id>.txt` and then runs ccclear).
+  `%TEMP%\ccclear-after-turn-<session id>.txt` and then runs ccclear). `leave-<case>` runs a case with
+  `--leave-draft`: a case with a draft passes on exit `3` with the screen as it was, the line not repeating the draft
+  and no transcript holding its marker; one with no draft (`leave-plain`, `leave-after-turn`) passes on exit `0`.
 
 The throwaway runs `%USERPROFILE%\.local\bin\claude.exe` (where the native installer puts it) with
 `--permission-mode plan` in the current folder (it must be a trusted folder: the probe

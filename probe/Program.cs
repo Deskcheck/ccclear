@@ -35,6 +35,9 @@ static class Probe
 
     static string Once(string mode, string kase, string helper)
     {
+        // leave-<case>: the same case run with --leave-draft; a draft is then left as it is (exit 3)
+        bool leave = kase.StartsWith("leave-");
+        if (leave) kase = kase["leave-".Length..];
         var sid = Guid.NewGuid();
         bool vim = kase.StartsWith("vim-");
         using var t = Throwaway.Start(mode, sid, vim ? VimSettings() : null);
@@ -78,9 +81,9 @@ static class Probe
             case "not-claude": pid = Environment.ProcessId; start = Process.GetCurrentProcess().StartTime.ToFileTimeUtc(); break;
             case "dead": t.Kill(); break;
         }
-        var screenBefore = kase is "bad-start" or "bad-sid" ? Screen(t.Pid) : null;
+        var screenBefore = kase is "bad-start" or "bad-sid" || (leave && draft != "") ? Screen(t.Pid) : null;
 
-        var (code, line) = RunHelper(helper, pid, start, argSid);
+        var (code, line) = RunHelper(helper, pid, start, argSid, leave);
         bool refusal = kase is "bad-start" or "bad-sid" or "not-claude" or "dead";
         if (refusal)
         {
@@ -88,16 +91,27 @@ static class Probe
             if (screenBefore is not null && Screen(t.Pid) != screenBefore) return $"FAIL refused but the screen changed: {line}";
             return $"PASS 2: {line}";
         }
+        if (leave && draft != "")
+        {
+            if (code != 3) return $"FAIL expected 3, got {code}: {line}{drawn}\n  window after the helper:\n    "
+                + string.Join("\n    ", Window(t.Pid).TrimEnd().Split(Environment.NewLine));
+            Thread.Sleep(1_000); // anything typed would be drawn by now
+            if (Screen(t.Pid) != screenBefore) return $"FAIL draft left but the screen changed: {line}; the box shows {Screen(t.Pid)}";
+            if (line.Contains(marker)) return $"FAIL the line repeats the draft: {line}";
+            if (TranscriptsMention(marker)) return $"FAIL the draft marker {marker} reached a transcript: {line}";
+            return $"PASS 3: {line}{drawn}";
+        }
         if (code != 0) return $"FAIL expected 0, got {code}: {line}{drawn}\n  window after the helper:\n    "
             + string.Join("\n    ", Window(t.Pid).TrimEnd().Split(Environment.NewLine));
         if (draft != "" && TranscriptsMention(marker)) return $"FAIL the draft marker {marker} reached a transcript: {line}";
         return $"PASS 0: {line}{drawn}";
     }
 
-    static (int, string) RunHelper(string helper, int pid, long start, Guid sid)
+    static (int, string) RunHelper(string helper, int pid, long start, Guid sid, bool leaveDraft)
     {
         var psi = new ProcessStartInfo(helper) { UseShellExecute = false, RedirectStandardOutput = true, CreateNoWindow = true, StandardOutputEncoding = new UTF8Encoding(false) };
         foreach (var x in new[] { "--pid", pid.ToString(), "--proc-start", start.ToString(), "--session-id", sid.ToString() }) psi.ArgumentList.Add(x);
+        if (leaveDraft) psi.ArgumentList.Add("--leave-draft");
         using var p = Process.Start(psi)!;
         var output = p.StandardOutput.ReadToEndAsync();
         if (!p.WaitForExit(60_000)) { p.Kill(true); return (-1, "helper hung (no exit in 60 s)"); }
