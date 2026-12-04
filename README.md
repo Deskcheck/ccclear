@@ -27,7 +27,7 @@ needed). It is **not code-signed**: check its hash before you run it, or build i
 ## Usage
 
 ```
-ccclear --pid PID --proc-start FILETIME --session-id GUID [--command /name]
+ccclear --pid PID --proc-start FILETIME --session-id GUID [--command /name] [--leave-draft]
 ```
 
 | Argument | Meaning |
@@ -36,6 +36,7 @@ ccclear --pid PID --proc-start FILETIME --session-id GUID [--command /name]
 | `--proc-start` | That process's start time as a Windows FILETIME (100 ns intervals since 1601-01-01 UTC, what `DateTime.ToFileTimeUtc()` gives), the way Claude Code writes it in its session file. Together with the pid it names one process: a reused pid does not match. |
 | `--session-id` | The session's current id. `ccclear` types nothing when the session has moved on to another one. |
 | `--command` | Optional. Another slash command to type instead of `/clear`: a slash and lower-case letters only, no arguments (for example `/compact` or a custom command of your own). Only a command that starts a turn can be proven; one that just opens a view or a dialog (`/help`, `/status`) ends in exit `4`. |
+| `--leave-draft` | Optional, no value. A draft in the input box is left as it is and nothing is typed: exit `3`. Without it the draft is deleted first, as `/clear` does. `ccclear` sees a draft by the cursor, not the text (a placeholder's colour does not reach the console): a placeholder leaves the cursor right after `❯ `, typed text moves it past the text. A draft whose cursor was moved back to its very start (Home) is not seen and is deleted. |
 
 Options come in any order, each once. `ccclear` writes exactly one line to stdout and ends with one of these exit
 codes:
@@ -45,6 +46,7 @@ codes:
 | `0` | Done and proven: `cleared: sessionId <old> -> <new>` for `/clear`, `sent: /name, the session is '<status>'` for another command. |
 | `1` | Failed; nothing was submitted, but a draft in the input box may have been deleted. Also for bad arguments. |
 | `2` | No match: the process, the session or the screen is not what was asked for (not idle, a dialog open, another `ccclear` already on it, ...). Nothing was submitted; a draft in the input box may have been deleted. |
+| `3` | Draft left (`--leave-draft` only): the input box holds a draft; nothing was typed and the draft is as it was. |
 | `4` | Typed, not confirmed: Enter went but no new session id (or no turn) came within 15 s, or the command may still be in the input box. |
 
 One case is outside this table: when the session's console closes while `ccclear` is attached, Windows ends

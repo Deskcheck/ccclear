@@ -8,7 +8,7 @@ namespace Ccclear;
 /// with "❯". The text colours are VT and do not reach the legacy attributes, so an empty box (a placeholder) cannot be told from a draft on screen: the deletion rounds
 /// judge it by layout, and the box showing exactly what the helper typed is the proof.
 /// </summary>
-internal sealed record PromptBox(IReadOnlyList<string> Rows, int CursorColumn, bool CursorInBox)
+internal sealed record PromptBox(IReadOnlyList<string> Rows, int CursorColumn, bool CursorInBox, bool CursorOnFirstRow = true)
 {
     const char Rule = '─';
     public const string Prompt = "❯";
@@ -18,7 +18,7 @@ internal sealed record PromptBox(IReadOnlyList<string> Rows, int CursorColumn, b
     /// <summary>The box in a window's rows (top to bottom) with the cursor's window row and column; null when no box is shown.</summary>
     public static PromptBox? Find(IReadOnlyList<string> window, int cursorRow, int cursorColumn) =>
         Locate(window, out var top, out var bottom) is { } rows
-            ? new PromptBox(rows, cursorColumn, cursorRow > top && cursorRow < bottom)
+            ? new PromptBox(rows, cursorColumn, cursorRow > top && cursorRow < bottom, cursorRow == top + 1)
             : null;
 
     internal static IReadOnlyList<string>? Locate(IReadOnlyList<string> window, out int top, out int bottom)
@@ -64,6 +64,15 @@ internal sealed record PromptBox(IReadOnlyList<string> Rows, int CursorColumn, b
             or >= '\uAC00' and <= '\uD7A3' or >= '\uF900' and <= '\uFAFF' or >= '\uFE30' and <= '\uFE4F'
             or >= '\uFF00' and <= '\uFF60' or >= '\uFFE0' and <= '\uFFE6' or >= '\uFE10' and <= '\uFE19'
             or >= '\uA960' and <= '\uA97F' or >= '\uFE50' and <= '\uFE6B';
+
+    /// <summary>
+    /// The box holds a draft, judged by the cursor (the text cannot tell: a placeholder is drawn in a colour that does
+    /// not reach the console, see the header): a placeholder leaves the cursor on the box's first row right after
+    /// "❯ " (measured: tests/screens/conhost-empty.txt and conhost-empty-other-placeholder.txt), typed text moves it
+    /// past the text (conhost-vim-insert-draft.txt). A draft whose cursor was moved back to its very start (Home) is
+    /// not seen; an empty box is not a draft.
+    /// </summary>
+    public bool HasDraft => !(CursorInBox && CursorOnFirstRow && CursorColumn == 2);
 
     /// <summary>The cursor sits in the box right after "❯ " or later: the place typing goes.</summary>
     public bool Editable => CursorInBox && CursorColumn >= 2;

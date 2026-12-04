@@ -23,6 +23,21 @@ public class ParsingTests
         Assert.NotNull(e);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(2)]
+    [InlineData(6)]
+    public void Leave_draft_flag_anywhere(int at)
+    {
+        var args = new List<string> { "--pid", "65248", "--proc-start", "134399289641140704", "--session-id", Sid.ToString() };
+        args.Insert(at, "--leave-draft");
+        Assert.Equal(new Arguments(65248, 134399289641140704, Sid, Arguments.Clear, LeaveDraft: true), Arguments.Parse(args, out _));
+    }
+
+    [Fact]
+    public void Leave_draft_flag_twice_refused() => Assert.Null(Arguments.Parse(
+        ["--leave-draft", "--pid", "1", "--proc-start", "5", "--session-id", Sid.ToString(), "--leave-draft"], out _));
+
     [Fact]
     public void Too_few_arguments_refused() => Assert.Null(Arguments.Parse(["--pid", "1"], out _));
 

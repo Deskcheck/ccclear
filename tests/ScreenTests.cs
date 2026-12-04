@@ -41,6 +41,14 @@ public class ScreenTests
         Assert.Null(v.MenuPick);
     }
 
+    [Theory]
+    [InlineData("conhost-empty.txt", false)]                     // placeholder 'Try "..."', cursor right after "❯ "
+    [InlineData("conhost-empty-other-placeholder.txt", false)]   // the follow-up placeholder
+    [InlineData("conhost-after-turn-empty.txt", false)]          // a bare "❯"
+    [InlineData("conhost-vim-insert-draft.txt", true)]           // "hello vim", cursor after it
+    [InlineData("conhost-clear-typed.txt", true)]                // "/clear" typed (a draft to a person)
+    public void Draft_is_told_by_the_cursor(string screen, bool draft) => Assert.Equal(draft, Load(screen).Box!.HasDraft);
+
     [Fact]
     public void Vim_insert_label_is_read()
     {

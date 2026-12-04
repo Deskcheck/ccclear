@@ -9,6 +9,8 @@ internal static class Exit
     public const int Cleared = 0;
     public const int Failed = 1;
     public const int NoMatch = 2;
+    /// <summary>--leave-draft and the input box holds a draft: nothing typed, the draft left as it is.</summary>
+    public const int DraftLeft = 3;
     public const int TypedNotConfirmed = 4;
 }
 
@@ -94,6 +96,9 @@ internal sealed class ClearFlow(IProcessProbe process, ITargetConsole console, A
             if (view.Mode is not null && view.Mode != "INSERT")
                 return (Exit.NoMatch, $"no match: input mode '{view.Mode}' (only vim INSERT or no vim mode is typed into)");
 
+            // a person's half-typed prompt: the caller asked to leave it, so nothing is typed at all
+            if (a.LeaveDraft && box.HasDraft)
+                return (Exit.DraftLeft, $"draft left: the input box holds a draft (its text is not repeated here); {_command} not typed");
             // right after the idle check, delete any draft without saving it.
             mismatch = CheckRecord(a);
             if (mismatch is not null) return (Exit.NoMatch, "no match: " + mismatch);

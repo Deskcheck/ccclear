@@ -164,7 +164,28 @@ public class ClearFlowTests
 
     public ClearFlowTests() => _tui.OnSubmit = text => { if (text == "/clear") _proc.Sid = Guid.NewGuid(); };
 
-    (int Code, string Line) Run() => new ClearFlow(_proc, _tui, ms => { _now += ms; _tui.Events.Add("sleep " + ms); }, () => _now).Run(Args);
+    (int Code, string Line) Run() => Run(Args);
+    (int Code, string Line) Run(Arguments a) => new ClearFlow(_proc, _tui, ms => { _now += ms; _tui.Events.Add("sleep " + ms); }, () => _now).Run(a);
+
+    [Fact]
+    public void Leave_draft_types_nothing_into_a_draft()
+    {
+        _tui.Draft(0, 9, "qdraftxyz");
+        var (code, line) = Run(Args with { LeaveDraft = true });
+        Assert.Equal(Exit.DraftLeft, code);
+        Assert.StartsWith("draft left:", line);
+        Assert.DoesNotContain("qdraftxyz", line); // the draft's text is a person's, not the caller's
+        Assert.Equal(0, _tui.Writes);
+        Assert.Equal(["qdraftxyz"], _tui.Lines);
+    }
+
+    [Fact]
+    public void Leave_draft_still_clears_an_empty_box()
+    {
+        var (code, line) = Run(Args with { LeaveDraft = true });
+        Assert.Equal(Exit.Cleared, code);
+        Assert.StartsWith("cleared:", line);
+    }
 
     bool BoxEmpty => _tui.Lines is [""];
 
