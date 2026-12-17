@@ -43,7 +43,13 @@ static class Probe
         bool vim = kase.StartsWith("vim-");
         using var t = Throwaway.Start(mode, sid, vim ? VimSettings() : null);
         var rec = WaitRecord(t.Pid, sid, 60_000);
-        if (rec is null) return "FAIL throwaway session file not idle in 60 s";
+        if (rec is null)
+        {
+            string f = Path.Combine(Home, "sessions", t.Pid + ".json");
+            string text = File.Exists(f) ? File.ReadAllText(f) : "(no session file)";
+            string win; try { win = Window(t.Pid); } catch (Exception e) { win = "(window: " + e.Message + ")"; }
+            return "FAIL throwaway session file not idle in 60 s; file: " + text + "\n  window:\n    " + string.Join("\n    ", win.TrimEnd().Split(Environment.NewLine));
+        }
         Thread.Sleep(2500); // the TUI draws its box after the record turns idle
         var ps = rec.Value.GetProperty("procStart"); long start = ps.ValueKind == JsonValueKind.String ? long.Parse(ps.GetString()!) : ps.GetInt64();
         string marker = "qdraft" + string.Concat(Guid.NewGuid().ToString("N").Take(8).Select(c => (char)('a' + c % 26)));
@@ -53,6 +59,18 @@ static class Probe
             // the one case that sends a prompt (a model call): the empty box after a turn
             var turn = AfterTurn(t.Pid, sid);
             if (turn is not null) return turn;
+        }
+
+        // look:<text> types the text and reads the window, Enter never; press:<text> then presses Enter and reads
+        // the window and the session file again (a measurement of what Claude Code does with a typed command)
+        if (kase.StartsWith("look:") || kase.StartsWith("press:")) return Look(t.Pid, kase);
+        // command:<text> runs ccclear --command <text> on the empty box and expects exit 0
+        if (kase.StartsWith("command:"))
+        {
+            var (c, l) = RunHelper(helper, t.Pid, start, sid, false, kase["command:".Length..]);
+            string f = Path.Combine(Home, "sessions", t.Pid + ".json");
+            return c == 0 ? $"PASS 0: {l}" : $"FAIL expected 0, got {c}: {l}\n  session file: {File.ReadAllText(f)}\n  window after the helper:\n    "
+                + string.Join("\n    ", Window(t.Pid).TrimEnd().Split(Environment.NewLine));
         }
 
         string draft = kase switch
@@ -108,11 +126,35 @@ static class Probe
         return $"PASS 0: {line}{drawn}";
     }
 
-    static (int, string) RunHelper(string helper, int pid, long start, Guid sid, bool leaveDraft)
+    static string Look(int pid, string kase)
+    {
+        bool press = kase.StartsWith("press:");
+        string text = kase[(kase.IndexOf(':') + 1)..];
+        string file = Path.Combine(Home, "sessions", pid + ".json");
+        string before = File.ReadAllText(file);
+        TypeDraft(pid, text, 0);
+        Thread.Sleep(1500);
+        var sb = new StringBuilder($"PASS look {text}\n  session file before: {before}\n  window after typing:\n    "
+            + string.Join("\n    ", Window(pid).TrimEnd().Split(Environment.NewLine)));
+        if (press)
+        {
+            Attached(pid, (cin, cout) => { var r = new List<Rec>(); Key(r, '\r', 0x0D, 0); WriteConsoleInputW(cin, r.ToArray(), (uint)r.Count, out _); return 0; });
+            for (int i = 1; i <= 3; i++)
+            {
+                Thread.Sleep(2000);
+                sb.Append($"\n  {i * 2} s after Enter, session file: {File.ReadAllText(file)}");
+            }
+            sb.Append("\n  window 6 s after Enter:\n    " + string.Join("\n    ", Window(pid).TrimEnd().Split(Environment.NewLine)));
+        }
+        return sb.ToString();
+    }
+
+    static (int, string) RunHelper(string helper, int pid, long start, Guid sid, bool leaveDraft, string? command = null)
     {
         var psi = new ProcessStartInfo(helper) { UseShellExecute = false, RedirectStandardOutput = true, CreateNoWindow = true, StandardOutputEncoding = new UTF8Encoding(false) };
         foreach (var x in new[] { "--pid", pid.ToString(), "--proc-start", start.ToString(), "--session-id", sid.ToString() }) psi.ArgumentList.Add(x);
         if (leaveDraft) psi.ArgumentList.Add("--leave-draft");
+        if (command is not null) { psi.ArgumentList.Add("--command"); psi.ArgumentList.Add(command); }
         using var p = Process.Start(psi)!;
         var output = p.StandardOutput.ReadToEndAsync();
         if (!p.WaitForExit(60_000)) { p.Kill(true); return (-1, "helper hung (no exit in 60 s)"); }

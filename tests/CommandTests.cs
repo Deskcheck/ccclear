@@ -54,16 +54,179 @@ public class CommandTests
         Assert.Equal(Args, a);
     }
 
+    static Arguments? ParseCommand(string command, out string? error) =>
+        Arguments.Parse(["--pid", "4242", "--proc-start", "1000", "--session-id", Sid.ToString(), "--command", command], out error);
+
     [Theory]
     [InlineData("standup")]
     [InlineData("/")]
-    [InlineData("/rename x")]
     [InlineData("/Clear")]
-    [InlineData("/a1")]
-    public void A_command_that_is_not_a_slash_and_lower_case_letters_is_refused(string command) =>
-        Assert.Null(Arguments.Parse(["--pid", "4242", "--proc-start", "1000", "--session-id", Sid.ToString(), "--command", command], out _));
+    [InlineData("/-x")]
+    [InlineData("/1x")]
+    [InlineData("/a:")]
+    [InlineData("/a:b:c")]
+    [InlineData("/compact now")]       // only /rename takes an argument
+    [InlineData("/rename")]            // and it needs one
+    [InlineData("/rename  two spaces")]
+    [InlineData("/rename trailing ")]
+    [InlineData("/rename Привет")]     // not what KeyStroke.Text types
+    [InlineData("/rename a\"b")]
+    [InlineData("/rename a|b")]
+    [InlineData("/exit")]
+    [InlineData("/quit")]
+    [InlineData("/logout")]
+    [InlineData("/model")]
+    [InlineData("/resume")]
+    public void A_command_ccclear_does_not_type_is_refused(string command)
+    {
+        Assert.Null(ParseCommand(command, out var error));
+        Assert.StartsWith($"bad option --command {command}: ", error);
+    }
+
+    [Fact]
+    public void A_command_longer_than_one_row_allows_is_refused()
+    {
+        var command = "/rename " + new string('x', Arguments.MaxCommand - 7);
+        Assert.Null(ParseCommand(command, out var error));
+        Assert.Contains($"longer than {Arguments.MaxCommand}", error);
+        Assert.NotNull(ParseCommand(command[..^1], out _));
+    }
+
+    [Theory]
+    [InlineData("/remote-control", "/remote-control", null)]
+    [InlineData("/rc", "/rc", null)]
+    [InlineData("/myplugin:review", "/myplugin:review", null)]
+    [InlineData("/a1", "/a1", null)]
+    [InlineData("/rename DSK fleet zip push", "/rename", "DSK fleet zip push")]
+    [InlineData("/rename q744_v0.1.2,x:y/z-w", "/rename", "q744_v0.1.2,x:y/z-w")]
+    public void A_command_with_hyphens_digits_a_plugin_prefix_or_a_rename_is_parsed(string command, string name, string? argument)
+    {
+        var a = ParseCommand(command, out var error);
+        Assert.Null(error);
+        Assert.Equal(command, a!.Command);
+        Assert.Equal(name, a.Name);
+        Assert.Equal(argument, a.Argument);
+    }
+
+    [Fact]
+    public void Every_character_a_parsed_command_may_hold_is_typed()
+    {
+        const string all = "/rename abcdefghijklmnopqrstuvwxyz ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789 ._,:/-";
+        Assert.Null(Arguments.CommandError(all[..Arguments.MaxCommand]));
+        Assert.Null(Arguments.CommandError("/rename " + all[Arguments.MaxCommand..]));
+        Assert.Equal(all.Length, KeyStroke.Text(all).Length);
+        Assert.Equal(all, string.Concat(KeyStroke.Text(all).Select(k => k.Char)));
+    }
 
     [Fact]
     public void A_repeated_command_is_refused() =>
         Assert.Null(Arguments.Parse(["--pid", "4242", "--command", "/a", "--command", "/b", "--proc-start", "1000"], out _));
+
+    // ---- /rename and /remote-control take no turn: proven by the session file (measured, Claude Code 2.1.351)
+
+    (int Code, string Line) Run(string command)
+    {
+        var a = ParseCommand(command, out var error) ?? throw new InvalidOperationException(error);
+        return new ClearFlow(_proc, _tui, ms => _now += ms, () => _now).Run(a);
+    }
+
+    [Fact]
+    public void A_rename_is_typed_whole_and_proven_by_the_new_name()
+    {
+        _tui.NoMenu = true;
+        _tui.OnSubmit = _ => { _proc.Name = "DSK fleet zip push"; _proc.NameSince = 200; };
+        var (code, line) = Run("/rename DSK fleet zip push");
+        Assert.Equal(Exit.Cleared, code);
+        Assert.Equal("sent: /rename DSK fleet zip push, the session is named 'DSK fleet zip push'", line);
+        Assert.Equal(["/rename DSK fleet zip push"], _tui.Submitted);
+    }
+
+    [Fact]
+    public void A_rename_that_leaves_the_name_is_typed_not_confirmed()
+    {
+        _tui.NoMenu = true;
+        var (code, line) = Run("/rename DSK x");
+        Assert.Equal(Exit.TypedNotConfirmed, code);
+        Assert.Equal("typed, not confirmed: the session's name did not become 'DSK x' in 15 s", line);
+    }
+
+    [Fact]
+    public void A_rename_to_the_name_the_session_has_is_proven_only_by_a_new_name_time()
+    {
+        _tui.NoMenu = true;
+        _proc.Name = "DSK x";
+        Assert.Equal(Exit.TypedNotConfirmed, Run("/rename DSK x").Code);
+        _tui.OnSubmit = _ => _proc.NameSince = 300;
+        Assert.Equal(Exit.Cleared, Run("/rename DSK x").Code);
+    }
+
+    [Fact]
+    public void A_session_that_takes_a_turn_does_not_prove_a_rename()
+    {
+        _tui.NoMenu = true;
+        _tui.OnSubmit = _ => _proc.Status = "busy";
+        Assert.Equal(Exit.TypedNotConfirmed, Run("/rename DSK x").Code);
+    }
+
+    [Fact]
+    public void Remote_control_is_proven_by_the_bridge_session_id()
+    {
+        _tui.MenuPickOverride = "/remote-control";
+        _tui.OnSubmit = _ => _proc.Bridge = "session_01abc";
+        var (code, line) = Run("/remote-control");
+        Assert.Equal(Exit.Cleared, code);
+        Assert.Equal("sent: /remote-control, Remote Control is on (bridgeSessionId session_01abc)", line);
+    }
+
+    [Fact]
+    public void Remote_control_without_a_bridge_session_id_is_typed_not_confirmed()
+    {
+        _tui.MenuPickOverride = "/remote-control";
+        _tui.OnSubmit = _ => _proc.Status = "busy";
+        var (code, line) = Run("/remote-control");
+        Assert.Equal(Exit.TypedNotConfirmed, code);
+        Assert.Equal("typed, not confirmed: no bridgeSessionId in the session file in 15 s", line);
+    }
+
+    [Fact]
+    public void An_alias_the_menu_lists_beside_its_pick_runs_and_is_proven_as_that_command()
+    {
+        _tui.MenuPickOverride = "/remote-control (rc)";
+        _tui.OnSubmit = _ => _proc.Bridge = "session_01abc";
+        var (code, line) = Run("/rc");
+        Assert.Equal(Exit.Cleared, code);
+        Assert.Equal("sent: /rc, Remote Control is on (bridgeSessionId session_01abc)", line);
+        Assert.Equal(["/rc"], _tui.Submitted);
+    }
+
+    [Fact]
+    public void Remote_control_already_on_is_not_typed_again()
+    {
+        _tui.MenuPickOverride = "/remote-control (rc)";
+        _proc.Bridge = "session_01old";
+        var (code, line) = Run("/rc");
+        Assert.Equal(Exit.NoMatch, code);
+        Assert.StartsWith("no match: Remote Control is already on (bridgeSessionId session_01old)", line);
+        Assert.Empty(_tui.Submitted);
+    }
+
+    [Fact]
+    public void An_alias_of_a_command_ccclear_never_types_is_not_submitted()
+    {
+        _tui.MenuPickOverride = "/exit (q)";
+        var (code, line) = Run("/q");
+        Assert.Equal(Exit.Failed, code);
+        Assert.Contains("the slash menu picks /exit, which ccclear never types", line);
+        Assert.Empty(_tui.Submitted);
+    }
+
+    [Fact]
+    public void A_name_the_pick_does_not_list_as_an_alias_is_not_submitted()
+    {
+        _tui.MenuPickOverride = "/remote-control (rc)";
+        var (code, line) = Run("/r");
+        Assert.Equal(Exit.Failed, code);
+        Assert.Contains("the slash menu picks /remote-control, not /r", line);
+        Assert.Empty(_tui.Submitted);
+    }
 }
