@@ -35,7 +35,7 @@ ccclear --pid PID --proc-start FILETIME --session-id GUID [--command /name] [--l
 | `--pid` | The process id of the session's `claude.exe`. |
 | `--proc-start` | That process's start time as a Windows FILETIME (100 ns intervals since 1601-01-01 UTC, what `DateTime.ToFileTimeUtc()` gives), the way Claude Code writes it in its session file. Together with the pid it names one process: a reused pid does not match. |
 | `--session-id` | The session's current id. `ccclear` types nothing when the session has moved on to another one. |
-| `--command` | Optional. Another slash command to type instead of `/clear`: a slash and lower-case letters only, no arguments (for example `/compact` or a custom command of your own). Only a command that starts a turn can be proven; one that just opens a view or a dialog (`/help`, `/status`) ends in exit `4`. |
+| `--command` | Optional. Another slash command to type instead of `/clear`, at most 60 characters: a slash, lower-case letters, digits and `-`, with a plugin's `plugin:` prefix allowed (for example `/compact`, `/remote-control`, `/myplugin:review` or a custom command of your own). Only `/rename` takes an argument, and needs one: the new name, of letters, digits, single spaces and `. _ , : / -` (`/rename build bot 2`). One alias is known, `/rc` for `/remote-control`, and is typed only when the slash menu lists it beside that command. A bare command is submitted only when the slash menu picks exactly it. Never typed (they end the session or its login, or open a view or a dialog that leaves no input box and no proof): `/exit` `/quit` `/login` `/logout` `/help` `/status` `/config` `/settings` `/model` `/resume` `/permissions` `/allowed-tools` `/agents` `/mcp` `/hooks` `/memory` `/doctor` `/context` `/cost` `/usage` `/stats` `/export` `/ide` `/plugin` `/plugins` `/theme` `/add-dir` `/terminal-setup` `/install-github-app` `/privacy-settings` `/feedback` `/bug` `/rewind` `/output-style` `/upgrade`. Another command that opens a view is typed and ends in exit `4` with the view open. |
 | `--leave-draft` | Optional, no value. A draft in the input box is left as it is and nothing is typed: exit `3`. Without it the draft is deleted first, as `/clear` does. `ccclear` sees a draft by the cursor, not the text (a placeholder's colour does not reach the console): a placeholder leaves the cursor right after `❯ `, typed text moves it past the text. When the cursor stands right after `❯ `, `ccclear` first sends End, which changes no text and moves the cursor past a draft's text (also in vim INSERT mode), so a draft whose cursor was moved back to its start (Home) is seen too. In vim NORMAL mode End does not move the cursor: a draft whose cursor stands on its first character there is not seen and is deleted. |
 
 Options come in any order, each once. `ccclear` writes exactly one line to stdout and ends with one of these exit
@@ -43,11 +43,11 @@ codes:
 
 | Exit | Meaning |
 |---|---|
-| `0` | Done and proven: `cleared: sessionId <old> -> <new>` for `/clear`, `sent: /name, the session is '<status>'` for another command. |
+| `0` | Done and proven: `cleared: sessionId <old> -> <new>` for `/clear`, `sent: /rename <name>, the session is named '<name>'`, `sent: /remote-control, Remote Control is on (bridgeSessionId <id>)` (`sent: /rc, ...` when typed so), `sent: /name, the session is '<status>'` for another command. |
 | `1` | Failed; nothing was submitted, but a draft in the input box may have been deleted. Also for bad arguments. |
-| `2` | No match: the process, the session or the screen is not what was asked for (not idle, a dialog open, another `ccclear` already on it, ...). Nothing was submitted; a draft in the input box may have been deleted. |
+| `2` | No match: the process, the session or the screen is not what was asked for (not idle, a dialog open, another `ccclear` already on it, Remote Control already on for `/remote-control`, ...). Nothing was submitted; a draft in the input box may have been deleted. |
 | `3` | Draft left (`--leave-draft` only): the input box holds a draft; nothing was typed and the draft is as it was. |
-| `4` | Typed, not confirmed: Enter went but no new session id (or no turn) came within 15 s, or the command may still be in the input box. |
+| `4` | Typed, not confirmed: Enter went but no proof came within 15 s (a new session id, the new name, a `bridgeSessionId`, or a turn), or the command may still be in the input box. |
 
 One case is outside this table: when the session's console closes while `ccclear` is attached, Windows ends
 `ccclear` itself, so the exit code is the one Windows gives. The line then says that what was typed is not known.
@@ -89,7 +89,9 @@ Python) waits for it and gets its line; a plain `& .\ccclear.exe` in PowerShell 
    screen with the cursor in it (no dialog, no other view, not scrolled back), and a vim mode label, if one shows, is INSERT. When no label shows (vim NORMAL mode looks the same as vim mode off), it first types `i`: NORMAL mode then turns to INSERT, and otherwise the `i` is just text that it deletes again.
 5. A draft in the input box is deleted (it is not saved). Then the command is typed, and Enter is pressed only when
    the box shows exactly the command and the slash menu, if it shows a pick, picks that same command.
-6. Proof: for `/clear`, the session file gets a new session id; for another command, the session leaves `idle`.
+6. Proof, from the session file: for `/clear`, a new session id; for `/rename <name>`, that name with a new `nameSince`;
+   for `/remote-control`, a `bridgeSessionId` (these two take no turn: the session stays `idle`); for another
+   command, the session leaves `idle`. An alias is proven as the command the slash menu picks for it.
 
 After every write of keys before Enter it waits until the session has read its input queue and redrawn the box, so it never judges a
 screen the session has not drawn yet. When anything does not match, it removes what it typed and reports.

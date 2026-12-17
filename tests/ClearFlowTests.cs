@@ -11,6 +11,7 @@ sealed class FakeTui : ITargetConsole
     public bool Attached, AttachFails, Dialog, IgnoreKeys, DropSlash, CursorElsewhere;
     public bool Vim, VimInsert = true;
     public string? ModeLabelOverride, MenuPickOverride;
+    public bool NoMenu;               // the box shows text the slash menu does not follow ("/rename x": no menu, measured)
     public int Lag;                 // reads that still show the old screen after a write
     public int DialogAfterWrites = -1;
     public Exception? ThrowOnWrite;
@@ -55,7 +56,7 @@ sealed class FakeTui : ITargetConsole
         var w = new List<string> { " Claude Code v2.1.332", "" };
         if (Dialog) { w.Add(" Do you want to proceed?"); w.Add(" ❯ 1. Yes"); cursorRow = 3; cursorColumn = 0; return w; }
         bool empty = Lines.Count == 1 && Lines[0].Length == 0;
-        string? pick = MenuPickOverride ?? (Lines.Count == 1 && Lines[0].StartsWith('/') ? "/clear" : null);
+        string? pick = NoMenu ? null : MenuPickOverride ?? (Lines.Count == 1 && Lines[0].StartsWith('/') ? "/clear" : null);
         if (pick is not null) w.Add($"  ❯ {pick}                                        Start a new session with empty context");
         w.Add(new string('─', 120));
         int top = w.Count;
@@ -131,6 +132,9 @@ sealed class FakeProcess : IProcessProbe, IDisposable
     public Guid Sid = Guid.Parse("ee036f38-1bfd-41e1-9118-c497dae0bf0a");
     public int Holds, Releases, Reads;
     public Func<int, string>? StatusOnRead;
+    public string Name = "project-af";
+    public long NameSince = 100;
+    public string? Bridge;
 
     public IDisposable? Hold(int pid, long procStart, out string? reason)
     {
@@ -148,7 +152,8 @@ sealed class FakeProcess : IProcessProbe, IDisposable
         if (Missing) return null;
         if (Unreadable) return "";
         var status = StatusOnRead?.Invoke(Reads) ?? Status;
-        return $$"""{"pid":{{pid}},"procStart":"1000","sessionId":"{{Sid}}","kind":"interactive","status":"{{status}}"}""";
+        var bridge = Bridge is null ? "" : $$""","bridgeSessionId":"{{Bridge}}" """.TrimEnd();
+        return $$"""{"pid":{{pid}},"procStart":"1000","sessionId":"{{Sid}}","kind":"interactive","status":"{{status}}","name":"{{Name}}","nameSince":{{NameSince}}{{bridge}}}""";
     }
 
     public void Dispose() => Releases++;

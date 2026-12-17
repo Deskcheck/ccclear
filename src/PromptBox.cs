@@ -101,10 +101,11 @@ internal sealed record PromptBox(IReadOnlyList<string> Rows, int CursorColumn, b
 }
 
 /// <summary>What one read of the window shows around the box: the vim input mode and the slash menu's pick.</summary>
-internal sealed record ScreenView(PromptBox? Box, string? Mode, string? MenuPick, string Fingerprint)
+internal sealed record ScreenView(PromptBox? Box, string? Mode, string? MenuPick, string Fingerprint, IReadOnlyList<string>? MenuAliases = null)
 {
     static readonly Regex ModeLabel = new(@"--\s+([A-Z][A-Z ]*[A-Z])\s+--", RegexOptions.CultureInvariant);
-    static readonly Regex MenuRow = new(@"^\s+" + PromptBox.Prompt + @"\s+(/\S+)", RegexOptions.CultureInvariant);
+    // the pick's aliases follow it in brackets: "❯ /remote-control (rc)" (measured, Claude Code 2.1.351)
+    static readonly Regex MenuRow = new(@"^\s+" + PromptBox.Prompt + @"\s+(/\S+)(?: \(([^)]*)\))?", RegexOptions.CultureInvariant);
 
     public static ScreenView Parse(IReadOnlyList<string> window, int cursorRow, int cursorColumn)
     {
@@ -112,6 +113,7 @@ internal sealed record ScreenView(PromptBox? Box, string? Mode, string? MenuPick
         if (box is null) return new ScreenView(null, null, null, $"no box @{cursorRow},{cursorColumn}");
         PromptBox.Locate(window, out var top, out var bottom);
         string? mode = null, pick = null;
+        IReadOnlyList<string>? aliases = null;
         // vim's mode label is drawn under the box (measured: "-- INSERT --"; NORMAL shows none)
         for (int i = bottom + 1; i < window.Count && mode is null; i++)
             if (ModeLabel.Match(window[i]) is { Success: true } m) mode = m.Groups[1].Value;
@@ -119,11 +121,14 @@ internal sealed record ScreenView(PromptBox? Box, string? Mode, string? MenuPick
         // pseudoconsole) and its highlighted entry is an indented "❯ /name" row; rows of the conversation further
         // up are cut off by a blank row (an indented "❯ /x" there is not the menu)
         for (int i = top - 1; i >= 0 && window[i].Trim().Length > 0 && pick is null; i--)
-            if (MenuRow.Match(window[i]) is { Success: true } p) pick = p.Groups[1].Value;
+            if (MenuRow.Match(window[i]) is { Success: true } p) (pick, aliases) = Pick(p);
         for (int i = bottom + 1; i < window.Count && window[i].Trim().Length > 0 && pick is null; i++)
-            if (MenuRow.Match(window[i]) is { Success: true } p) pick = p.Groups[1].Value;
+            if (MenuRow.Match(window[i]) is { Success: true } p) (pick, aliases) = Pick(p);
         // what decides "drawn": the box, the cursor, the label and the pick; a status line or spinner is left out
         var print = string.Join("\n", box.Rows) + $"\n@{cursorRow},{cursorColumn} {mode} {pick}";
-        return new ScreenView(box, mode, pick, print);
+        return new ScreenView(box, mode, pick, print, aliases);
     }
+
+    static (string, IReadOnlyList<string>) Pick(Match m) => (m.Groups[1].Value,
+        m.Groups[2].Success ? m.Groups[2].Value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Select(a => "/" + a).ToList() : []);
 }

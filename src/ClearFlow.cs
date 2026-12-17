@@ -71,17 +71,24 @@ internal sealed class ClearFlow(IProcessProbe process, ITargetConsole console, A
 
     bool _clearWritten; // the command went (or may have gone) into the input queue during this run
     string _command = Arguments.Clear; // what this run types: "/clear", or the caller's --command
+    string _runs = Arguments.Clear;    // the command it runs: the menu's pick when the typed name is one of its aliases
+    SessionRecord? _before;            // the session record right before Enter: /rename's proof compares with it, and
+                                       // /remote-control is not typed when it already shows a bridgeSessionId
 
     public (int Code, string Line) Run(Arguments a)
     {
         _command = a.Command;
+        _runs = a.Runs;
         using var held = process.Hold(a.Pid, a.ProcStart, out var why);
         if (held is null) return (Exit.NoMatch, "no match: " + why);
         using var only = process.Exclusive(a.Pid, a.ProcStart);
         if (only is null) return (Exit.NoMatch, $"no match: another ccclear runs on pid {a.Pid}");
 
-        var mismatch = CheckRecord(a);
+        var mismatch = CheckRecord(a, out var first);
         if (mismatch is not null) return (Exit.NoMatch, "no match: " + mismatch);
+        // before a draft is deleted: Remote Control already on needs nothing typed (checked again right before Enter)
+        if (a.Runs == Arguments.RemoteControl && first?.BridgeSessionId is { } on)
+            return (Exit.NoMatch, $"no match: Remote Control is already on (bridgeSessionId {on})");
 
         if (!console.Attach(a.Pid, out why)) return (Exit.NoMatch, "no match: attach failed: " + why);
         string? enterFailed = null;
@@ -150,10 +157,18 @@ internal sealed class ClearFlow(IProcessProbe process, ITargetConsole console, A
                 view = Settled();
                 if (view.Box?.Shows(_command) != true)
                     return Undo($"failed: right before Enter the box shows {Describe(view.Box)}");
-                if (view.MenuPick is { } pick && pick != _command)
-                    return Undo($"failed: the slash menu picks {pick}, not {_command}");
-                mismatch = CheckRecord(a);
+                // Enter only on the menu's pick of the typed name: the name itself, or for a known alias the command
+                // it stands for with the alias listed beside it ("/remote-control (rc)"). No pick at all only for
+                // "/rename <name>" (the menu goes once the space is typed, measured); a bare name always shows one
+                if (view.MenuPick is null && a.Argument is null)
+                    return Undo($"failed: the slash menu shows no pick for {a.Name}");
+                if (view.MenuPick is { } pick && pick != a.Name && !(pick == a.Runs && view.MenuAliases?.Contains(a.Name) == true))
+                    return Undo($"failed: the slash menu picks {pick}, not {a.Name}");
+                _runs = a.Runs;
+                mismatch = CheckRecord(a, out _before);
                 if (mismatch is not null) return Undo("no match: " + mismatch, Exit.NoMatch);
+                if (_runs == Arguments.RemoteControl && _before?.BridgeSessionId is { } bridge)
+                    return Undo($"no match: Remote Control is already on (bridgeSessionId {bridge})", Exit.NoMatch);
             }
             catch (StopException stop) { return Undo("failed: " + stop.Message); }
             catch (IOException e) { return Undo("failed: " + e.Message); }
@@ -171,16 +186,18 @@ internal sealed class ClearFlow(IProcessProbe process, ITargetConsole console, A
         while (true)
         {
             var now = SessionRecord.Parse(process.ReadSessionFile(a.Pid) ?? "");
-            // /clear is proven by the new sessionId; any other command by the session leaving idle (it took the turn)
-            bool clear = _command == Arguments.Clear;
-            if (now is not null && now.Pid == a.Pid && now.ProcStart == a.ProcStart)
+            // /clear is proven by the new sessionId, /rename by the record's new name, /remote-control by its
+            // bridgeSessionId (both stay idle: they take no turn, measured); any other command by the session leaving
+            // idle (it took the turn)
+            if (now is not null && now.Pid == a.Pid && now.ProcStart == a.ProcStart && Proven(a, now) is { } done)
+                return (Exit.Cleared, done);
+            string proof = _runs switch
             {
-                if (clear && now.SessionId != a.SessionId)
-                    return (Exit.Cleared, $"cleared: sessionId {a.SessionId} -> {now.SessionId}");
-                if (!clear && now.Status != "idle")
-                    return (Exit.Cleared, $"sent: {_command}, the session is '{now.Status}'");
-            }
-            string proof = clear ? "no new sessionId" : "the session did not leave idle";
+                Arguments.Clear => "no new sessionId",
+                Arguments.Rename => $"the session's name did not become '{a.Argument}'",
+                Arguments.RemoteControl => "no bridgeSessionId in the session file",
+                _ => "the session did not leave idle",
+            };
             if (nowMs() >= until)
                 return (Exit.TypedNotConfirmed, enterFailed is null
                     ? $"typed, not confirmed: {proof} in {ConfirmMs / 1000} s"
@@ -286,11 +303,24 @@ internal sealed class ClearFlow(IProcessProbe process, ITargetConsole console, A
         return last;
     }
 
-    string? CheckRecord(Arguments a)
+    /// <summary>The line of a proven command, or null while the record shows no proof yet.</summary>
+    string? Proven(Arguments a, SessionRecord now) => _runs switch
     {
+        Arguments.Clear => now.SessionId != a.SessionId ? $"cleared: sessionId {a.SessionId} -> {now.SessionId}" : null,
+        // the name alone could be the session's name already: a rename also moves nameSince
+        Arguments.Rename => now.Name == a.Argument && now.NameSince != _before?.NameSince ? $"sent: {_command}, the session is named '{now.Name}'" : null,
+        Arguments.RemoteControl => now.BridgeSessionId is { } b ? $"sent: {_command}, Remote Control is on (bridgeSessionId {b})" : null,
+        _ => now.Status != "idle" ? $"sent: {_command}, the session is '{now.Status}'" : null,
+    };
+
+    string? CheckRecord(Arguments a) => CheckRecord(a, out _);
+
+    string? CheckRecord(Arguments a, out SessionRecord? rec)
+    {
+        rec = null;
         var text = process.ReadSessionFile(a.Pid);
         if (text is null) return $"no session file for pid {a.Pid}";
-        var rec = SessionRecord.Parse(text);
+        rec = SessionRecord.Parse(text);
         return rec is null ? $"session file for pid {a.Pid} unreadable (locked or not a session record)" : rec.Mismatch(a);
     }
 

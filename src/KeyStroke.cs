@@ -20,13 +20,20 @@ internal readonly record struct KeyStroke(char Char, ushort VirtualKey, bool Ctr
     /// <summary>End: moves the cursor to the end of its line and changes no text.</summary>
     public static readonly KeyStroke End = new('\0', 0x23, false);
 
-    /// <summary>Plain characters; only the ones a command name uses.</summary>
+    /// <summary>Plain characters; only the ones a command uses (Arguments.CommandError).</summary>
     public static KeyStroke[] Text(string text) => text.Select(Of).ToArray();
 
     static KeyStroke Of(char c) => c switch
     {
         >= 'a' and <= 'z' => new(c, (ushort)char.ToUpperInvariant(c), false),
-        '/' => new(c, 0xBF, false), // VK_OEM_2 on a US layout; the TUI reads the character, not the key
-        _ => throw new ArgumentOutOfRangeException(nameof(c), c, "only a-z and '/'"),
+        >= 'A' and <= 'Z' or >= '0' and <= '9' => new(c, c, false),
+        ' ' => new(c, 0x20, false),
+        // the OEM keys of a US layout; the TUI reads the character, not the key (measured: '-' and ':' typed so)
+        '/' => new(c, 0xBF, false),
+        '-' or '_' => new(c, 0xBD, false),
+        ':' => new(c, 0xBA, false),
+        '.' => new(c, 0xBE, false),
+        ',' => new(c, 0xBC, false),
+        _ => throw new ArgumentOutOfRangeException(nameof(c), c, "only letters, digits, space and / - _ : . ,"),
     };
 }
