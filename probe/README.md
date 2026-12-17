@@ -19,7 +19,9 @@ only drives a pid it created (conhost, ConPTY) or the `claude.exe` whose session
 - More cases: `command:<text>` runs ccclear `--command <text>` on the empty box and expects exit 0 (for example
   `"command:/rename probe x"`, `command:/rc`: Remote Control then connects the throwaway to your account until it
   ends); `look:<text>` types the text and logs the window and the session file without Enter; `press:<text>` also
-  presses Enter and logs both again 2, 4 and 6 s later (a measurement of what Claude Code does with a command). `leave-<case>` runs a case with
+  presses Enter and logs both again 2, 4 and 6 s later (a measurement of what Claude Code does with a command; text
+  that is not a command is sent as a prompt and costs a model call). Both always log PASS: they measure, they do not
+  judge. `leave-<case>` runs a case with
   `--leave-draft`: a case with a draft passes on exit `3` with the screen as it was, the line not repeating the draft
   and no transcript holding its marker; one with no draft (`leave-plain`, `leave-after-turn`) passes on exit `0`. `leave-queue` is refused (the queue case runs no helper). `leave-vim-start` fails by design: in vim NORMAL mode End
 does not move the cursor, so that draft is not seen (the limit the main README states).

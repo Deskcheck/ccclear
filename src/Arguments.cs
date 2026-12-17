@@ -29,6 +29,17 @@ internal sealed record Arguments(int Pid, long ProcStart, Guid SessionId, string
         "/install-github-app", "/privacy-settings", "/feedback", "/bug", "/rewind", "/output-style", "/upgrade",
     };
 
+    /// <summary>The aliases ccclear types, each with the command it stands for; the slash menu must also list it beside
+    /// that pick (measured: "❯ /remote-control (rc)", Claude Code 2.1.351). Other bracketed text there is not
+    /// trusted as an alias.</summary>
+    public static readonly IReadOnlyDictionary<string, string> Aliases = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["/rc"] = RemoteControl,
+    };
+
+    /// <summary>The command a typed name runs: the aliased one, or the name itself.</summary>
+    public string Runs => Aliases.TryGetValue(Name, out var target) ? target : Name;
+
     /// <summary>The command's name: what the slash menu matches, without the argument.</summary>
     public string Name => Command.Split(' ', 2)[0];
 

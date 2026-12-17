@@ -211,13 +211,47 @@ public class CommandTests
     }
 
     [Fact]
-    public void An_alias_of_a_command_ccclear_never_types_is_not_submitted()
+    public void An_alias_ccclear_does_not_know_is_not_submitted_even_when_the_menu_lists_it()
     {
         _tui.MenuPickOverride = "/exit (q)";
-        var (code, line) = Run("/q");
+        Assert.Contains("the slash menu picks /exit, not /q", Run("/q").Line);
+        _tui.MenuPickOverride = "/review (myplugin)"; // a bracketed tag that is no alias
+        var (code, line) = Run("/myplugin");
         Assert.Equal(Exit.Failed, code);
-        Assert.Contains("the slash menu picks /exit, which ccclear never types", line);
+        Assert.Contains("the slash menu picks /review, not /myplugin", line);
         Assert.Empty(_tui.Submitted);
+    }
+
+    [Fact]
+    public void A_known_alias_the_menu_does_not_list_beside_its_command_is_not_submitted()
+    {
+        _tui.MenuPickOverride = "/remote-control";
+        Assert.Contains("the slash menu picks /remote-control, not /rc", Run("/rc").Line);
+        _tui.MenuPickOverride = "/rcx (rc)";
+        Assert.Contains("the slash menu picks /rcx, not /rc", Run("/rc").Line);
+        Assert.Empty(_tui.Submitted);
+    }
+
+    [Fact]
+    public void A_bare_command_the_menu_shows_no_pick_for_is_not_submitted()
+    {
+        _tui.NoMenu = true;
+        var (code, line) = Run("/standup");
+        Assert.Equal(Exit.Failed, code);
+        Assert.Contains("the slash menu shows no pick for /standup", line);
+        Assert.Empty(_tui.Submitted);
+    }
+
+    [Fact]
+    public void Remote_control_already_on_is_refused_before_anything_is_typed_or_deleted()
+    {
+        _tui.Draft(0, 5, "draft");
+        _proc.Bridge = "session_01old";
+        var (code, line) = Run("/remote-control");
+        Assert.Equal(Exit.NoMatch, code);
+        Assert.Equal("no match: Remote Control is already on (bridgeSessionId session_01old)", line);
+        Assert.Empty(_tui.Written);
+        Assert.Equal(["draft"], _tui.Lines);
     }
 
     [Fact]

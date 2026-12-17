@@ -235,4 +235,16 @@ public class ScreenTests
         Assert.Equal(plain.MenuPick, v.MenuPick);
         Assert.NotNull(v.MenuPick);
     }
+
+    [Theory]
+    [InlineData("  ❯ /remote-control (rc)                            Control this session from your phone", "/remote-control", "/rc")]
+    [InlineData("  ❯ /clear (reset, new)                              Clear conversation history", "/clear", "/reset,/new")]
+    [InlineData("  ❯ /deep-research                                  [dynamic workflow] Deep research (fan-out)", "/deep-research", "")]
+    public void The_menu_pick_carries_the_aliases_listed_beside_it(string row, string pick, string aliases)
+    {
+        var rule = new string('─', 120);
+        var view = ScreenView.Parse([" Claude Code", "", row, rule, "❯ /x", rule], 4, 4);
+        Assert.Equal(pick, view.MenuPick);
+        Assert.Equal(aliases, string.Join(",", view.MenuAliases ?? []));
+    }
 }

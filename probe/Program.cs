@@ -39,6 +39,7 @@ static class Probe
         bool leave = kase.StartsWith("leave-");
         if (leave) kase = kase["leave-".Length..];
         if (leave && kase == "queue") return "FAIL leave-queue: the queue case runs no helper, so the flag would not be tried";
+        if (leave && kase.Contains(':')) return $"FAIL leave-{kase}: the command, look and press cases do not take the flag";
         var sid = Guid.NewGuid();
         bool vim = kase.StartsWith("vim-");
         using var t = Throwaway.Start(mode, sid, vim ? VimSettings() : null);

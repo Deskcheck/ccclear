@@ -72,19 +72,23 @@ internal sealed class ClearFlow(IProcessProbe process, ITargetConsole console, A
     bool _clearWritten; // the command went (or may have gone) into the input queue during this run
     string _command = Arguments.Clear; // what this run types: "/clear", or the caller's --command
     string _runs = Arguments.Clear;    // the command it runs: the menu's pick when the typed name is one of its aliases
-    SessionRecord? _before;            // the session record right before Enter: what a /rename proof compares with
+    SessionRecord? _before;            // the session record right before Enter: /rename's proof compares with it, and
+                                       // /remote-control is not typed when it already shows a bridgeSessionId
 
     public (int Code, string Line) Run(Arguments a)
     {
         _command = a.Command;
-        _runs = a.Name;
+        _runs = a.Runs;
         using var held = process.Hold(a.Pid, a.ProcStart, out var why);
         if (held is null) return (Exit.NoMatch, "no match: " + why);
         using var only = process.Exclusive(a.Pid, a.ProcStart);
         if (only is null) return (Exit.NoMatch, $"no match: another ccclear runs on pid {a.Pid}");
 
-        var mismatch = CheckRecord(a);
+        var mismatch = CheckRecord(a, out var first);
         if (mismatch is not null) return (Exit.NoMatch, "no match: " + mismatch);
+        // before a draft is deleted: Remote Control already on needs nothing typed (checked again right before Enter)
+        if (a.Runs == Arguments.RemoteControl && first?.BridgeSessionId is { } on)
+            return (Exit.NoMatch, $"no match: Remote Control is already on (bridgeSessionId {on})");
 
         if (!console.Attach(a.Pid, out why)) return (Exit.NoMatch, "no match: attach failed: " + why);
         string? enterFailed = null;
@@ -153,13 +157,14 @@ internal sealed class ClearFlow(IProcessProbe process, ITargetConsole console, A
                 view = Settled();
                 if (view.Box?.Shows(_command) != true)
                     return Undo($"failed: right before Enter the box shows {Describe(view.Box)}");
-                // an alias the menu lists beside its pick ("/remote-control (rc)") runs that command: it is proven as
-                // that one, and refused as that one
-                if (view.MenuPick is { } pick && pick != a.Name && view.MenuAliases?.Contains(a.Name) != true)
+                // Enter only on the menu's pick of the typed name: the name itself, or for a known alias the command
+                // it stands for with the alias listed beside it ("/remote-control (rc)"). No pick at all only for
+                // "/rename <name>" (the menu goes once the space is typed, measured); a bare name always shows one
+                if (view.MenuPick is null && a.Argument is null)
+                    return Undo($"failed: the slash menu shows no pick for {a.Name}");
+                if (view.MenuPick is { } pick && pick != a.Name && !(pick == a.Runs && view.MenuAliases?.Contains(a.Name) == true))
                     return Undo($"failed: the slash menu picks {pick}, not {a.Name}");
-                _runs = view.MenuPick ?? a.Name;
-                if (Arguments.Refused.Contains(_runs))
-                    return Undo($"failed: the slash menu picks {_runs}, which ccclear never types");
+                _runs = a.Runs;
                 mismatch = CheckRecord(a, out _before);
                 if (mismatch is not null) return Undo("no match: " + mismatch, Exit.NoMatch);
                 if (_runs == Arguments.RemoteControl && _before?.BridgeSessionId is { } bridge)
